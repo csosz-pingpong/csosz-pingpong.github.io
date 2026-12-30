@@ -1,25 +1,14 @@
 <!DOCTYPE html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0a1523">
-<title>CSOSZ – Csanaki Olimpiai Szövetség</title>
-<meta name="description" content="Labda, ütő, közösség, ez a Csanaki Olimpiai Szövetség. Oldalunk fejlesztés alatt áll.">
-<meta property="og:type" content="website"><meta property="og:url" content="https://csosz-pingpong.github.io/"><meta property="og:title" content="Csanaki Olimpiai Szövetség"><meta property="og:description" content="Labda, ütő, közösség. Oldalunk fejlesztés alatt áll."><meta property="og:image" content="https://csosz-pingpong.github.io/assets/cimer.png">
-<link rel="icon" type="image/svg+xml" href="assets/icon.svg"><link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=2"><link rel="apple-touch-icon" href="assets/icon.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
-<style>
-:root{--ease:cubic-bezier(.2,.8,.2,1);color-scheme:dark}*{box-sizing:border-box}
-body{margin:0;background:#0a1523;color:#f0ede6;font:400 17px/1.55 Archivo,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-main{position:relative;min-height:max(100svh,700px);overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(28px,5vh,60px) 24px 28px;background:radial-gradient(80% 70% at 50% 72%,#1d3856 0,#10213500 100%),#0a1523}
-main::before{content:"";position:absolute;inset:0;pointer-events:none;background:conic-gradient(from 134deg at 22% -6%,transparent,#b9d0f52e 26deg,transparent 52deg),conic-gradient(from 152deg at 50% -6%,transparent,#b9d0f52b 28deg,transparent 56deg),conic-gradient(from 174deg at 78% -6%,transparent,#b9d0f52e 26deg,transparent 52deg);-webkit-mask:linear-gradient(#000,transparent 75%);mask:linear-gradient(#000,transparent 75%)}
-canvas{position:absolute;inset:0;width:100%;height:100%}
-.in{position:relative;display:flex;flex-direction:column;align-items:center}
-.crest{width:clamp(150px,25vh,230px);height:auto;border-radius:50%;box-shadow:0 24px 80px #0009}
-h1{margin:clamp(20px,3.4vh,36px) 0 0;font-size:clamp(1.75rem,4.6vw,3.9rem);font-stretch:118%;font-weight:700;letter-spacing:-.025em;line-height:1.06;text-wrap:balance}
-p{margin:16px 0 0;font-size:clamp(1rem,1.35vw,1.2rem);color:#cbd4df}p b{color:#e9b42c;font-weight:600}
-a{position:relative;margin-top:auto;padding:12px;color:#f0ede6;text-underline-offset:5px;text-decoration-color:#e9b42c}a:focus-visible{outline:2px solid #e9b42c;outline-offset:4px;border-radius:4px}
-@media(prefers-reduced-motion:no-preference){main::before{transform-origin:50% 0;animation:lights 2.4s var(--ease) both}canvas{animation:fade 1.6s .2s both}.crest{animation:turn 2.1s .2s cubic-bezier(.16,.9,.25,1) both}h1{animation:up 1.2s .8s var(--ease) both}p{animation:up 1.2s 1s var(--ease) both}a{animation:up 1.2s 1.3s var(--ease) both}}
-@keyframes lights{from{opacity:0;transform:scaleY(.35)}}@keyframes fade{from{opacity:0}}@keyframes up{from{opacity:0;translate:0 34px}}@keyframes turn{from{transform:perspective(1100px) rotateY(-100deg) scale(.86);opacity:0}25%{opacity:1}}
-</style></head><body><main><canvas aria-hidden="true"></canvas>
-<div class="in"><img class="crest" src="assets/cimer.svg" alt="A Csanaki Olimpiai Szövetség címere" width="400" height="400">
-<h1>Oldalunk fejlesztés alatt áll</h1><p><b>Labda, ütő, közösség,</b><br>ez a Csanaki Olimpiai Szövetség.</p></div>
-<a href="mailto:csosz.info@gmail.com">csosz.info@gmail.com</a></main>
-<script type="module">import { startRally } from "./hero.js?v=2"; startRally(document.querySelector("canvas"), { center: true });</script></body></html>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css?v=12">
+<title>CSOSZ – Csanaki Olimpiai Szövetség</title>
+<meta name="description" content="Labda, ütő, közösség, ez a Csanaki Olimpiai Szövetség. Pingpongversenyek és kupák: hírek, versenykiírások, eredmények és online nevezés.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://csosz-pingpong.github.io/"><meta property="og:title" content="Csanaki Olimpiai Szövetség"><meta property="og:description" content="Labda, ütő, közösség. Pingpongversenyek, eredmények és online nevezés."><meta property="og:image" content="https://csosz-pingpong.github.io/assets/cimer.png">
+</head><body>
+<a class="skip" href="#main">Ugrás a tartalomra</a>
+<header class="top" id="top"></header>
+<main id="main" tabindex="-1"></main>
+<footer id="foot"></footer>
+<noscript>Az oldal megjelenítéséhez engedélyezd a JavaScriptet a böngésződben.</noscript>
+<script type="module" src="app.js?v=14"></script></body></html>
