@@ -11,3 +11,4 @@
 @media(prefers-reduced-motion:no-preference){#left.new .t-now,#left.new .t-win{animation:fresh .9s var(--ease)}@keyframes fresh{from{opacity:.2;transform:scale(.96)}}}
 @media(max-aspect-ratio:1/1){.tv{overflow:auto}#tv{height:auto;min-height:100vh}.tv main{display:flex;flex-direction:column}#right{overflow:visible}}
 .tv .score{gap:1.6vh;margin-top:1.6vh}.tv .score>div{font-size:min(6.6vh,3.7vw)}.tv .score b{font-size:min(15vh,8vw);line-height:.95}.tv .many .score>div{font-size:min(4.4vh,2.5vw)}.tv .many .score b{font-size:min(8vh,4.4vw)}.tv .many .score{gap:.4vh;margin-top:.6vh}
+#fit .groups section{min-width:0}#fit .groups tbody th{white-space:nowrap}

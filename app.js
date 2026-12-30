@@ -89,6 +89,11 @@ const views = {
       <div class="detail"><div><dl>${facts.filter((f) => f[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl><div class="prose">${paras(e.description)}</div>${mapBlock(e)}</div>
       <aside class="entry" id="nevezes">${s.open ? entryForm(e) : `<h2>${s.text}</h2><p>Erre a versenyre most nem lehet nevezni.</p>${more("#/versenyek", "Többi verseny")}`}</aside></div></section>`;
   },
+  // A kivetítő QR-kódja ide visz: mindig az éppen menő verseny élő állását mutatja.
+  elo() {
+    const on = data.events.filter((e) => data.brackets.includes(e.id)), e = on.find((x) => x.date >= today) || on.at(-1);
+    return e ? views.agrajz(e.id) : page("Most nincs élő adás", `<button class="btn" onclick="location.reload()">Frissítés</button>`, "Amint elindul a közvetítés, itt követheted az állást.");
+  },
   agrajz(id) {
     const e = data.events.find((x) => x.id === id);
     return e && `<section class="wrap page"><a class="more back" href="#/versenyek/${esc(e.id)}">A verseny adatai</a><h1>${esc(e.name)}</h1><div id="live" data-event="${esc(e.id)}"><p class="intro">Betöltés…</p></div></section>`;

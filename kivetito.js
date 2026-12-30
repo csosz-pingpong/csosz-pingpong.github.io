@@ -20,7 +20,7 @@ function left() {
     : now.length ? `<div class="t-now ${now.length > 1 ? "many" : ""}">${now.map((m, i) => `<div><p>${now.length > 1 ? `${i + 1}. meccs` : live[m.key] ? "Most játszik" : "Következő meccs"} · ${ag.roundName(d, m.key)}</p>${live[m.key] ? score(m, live[m.key]) : versus(m)}</div>`).join("")}</div>
       ${later.length ? `<div class="t-next"><h2>Utánuk jön</h2><ol>${later.slice(0, now.length > 1 ? 2 : 3).map((m) => `<li>${name(m.a)} – ${name(m.b)}</li>`).join("")}</ol></div>` : ""}`
     : `<div class="t-now"><div><p>Vége a csoportkörnek</p><strong>Jön a kiesés!</strong></div></div>`)
-    + `<div class="t-foot"><img src="assets/qr.svg?v=1" alt=""><p><b>Kövesd a telefonodon</b>${done} meccs kész a ${total} meccsből</p></div>`;
+    + `<div class="t-foot"><img src="assets/qr.svg?v=2" alt=""><p><b>Kövesd a telefonodon</b>${done} meccs kész a ${total} meccsből</p></div>`;
 }
 // Legfeljebb négy csoport fér ki egyszerre, a többi felváltva jön.
 function right() {
@@ -35,7 +35,7 @@ function fit() {
   let size = innerHeight * 0.03;
   for (; size > 8; size *= 0.94) {
     box.style.fontSize = `${size}px`;
-    if (box.scrollHeight <= room.clientHeight && box.scrollWidth <= room.clientWidth && [...box.querySelectorAll(".ko-scroll,table")].every((x) => x.scrollWidth <= x.clientWidth + 1)) break;
+    if (box.scrollHeight <= room.clientHeight && box.scrollWidth <= room.clientWidth && [...box.querySelectorAll(".ko-scroll,.groups section")].every((x) => x.scrollWidth <= x.clientWidth + 1)) break;
   }
 }
 const message = (a, b) => { d = null; $("#left").innerHTML = `<div class="t-now"><div><p>${a}</p><strong>${b}</strong></div></div>`; $("#fit").innerHTML = ""; };
