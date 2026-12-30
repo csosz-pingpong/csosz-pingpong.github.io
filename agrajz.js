@@ -131,7 +131,8 @@ export function setScore(d, key, score) {
   const k = /^k(\d+)-(\d+)$/.exec(key);
   if (k && old !== null && won(after) !== old) {
     for (let r = +k[1] + 1, i = +k[2] >> 1; r < 6; r++, i >>= 1) delete d.s[`k${r}-${i}`];
-    delete d.s.b;
+    // A döntőtől nem függ a bronzmeccs, csak az elődöntőktől.
+    if (d.ko.length / 2 ** +k[1] > 2) delete d.s.b;
   }
 }
 export function podium(d) {

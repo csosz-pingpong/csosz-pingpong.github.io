@@ -1,5 +1,5 @@
 import * as db from "./store.js?v=17";
-import * as ag from "./agrajz.js?v=4";
+import * as ag from "./agrajz.js?v=5";
 const root = document.querySelector("#admin");
 const $ = (s, r = root) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

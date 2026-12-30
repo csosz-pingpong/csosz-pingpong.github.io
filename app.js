@@ -2,7 +2,7 @@ import { config } from "./config.js?v=7";
 import * as db from "./store.js?v=17";
 import { startRally } from "./hero.js?v=4";
 import { POINTS, TAKING_PART, ranking, years } from "./ranglista.js?v=1";
-import { liveHtml } from "./agrajz.js?v=4";
+import { liveHtml } from "./agrajz.js?v=5";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

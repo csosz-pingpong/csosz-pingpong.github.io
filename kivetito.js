@@ -1,13 +1,15 @@
 // Kivetítő nézet tévére vagy laptopra: ki játszik, ki jön, és hogy áll a verseny. Magától frissül.
 import * as db from "./store.js?v=17";
-import * as ag from "./agrajz.js?v=4";
+import * as ag from "./agrajz.js?v=5";
+import * as show from "./gyozelem.js?v=1";
 const root = document.querySelector("#tv"), $ = (s) => root.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const id = new URLSearchParams(location.search).get("verseny") || "";
-let last = "", d = null, live = {}, page = 0, shown = "", drawn = "";
+let last = "", d = null, live = {}, page = 0, shown = "", drawn = "", title = "CSOSZ";
 
-root.innerHTML = `<header><img src="assets/cimer.svg?v=2" alt=""><h1>CSOSZ</h1><p id="off" role="status"></p><button class="btn quiet small" id="full">Teljes képernyő</button><time></time></header>
+root.innerHTML = `<header><img src="assets/cimer.svg?v=2" alt=""><h1>CSOSZ</h1><p id="off" role="status"></p><button class="btn quiet small" id="again" hidden>Bajnokavatás</button><button class="btn quiet small" id="snd" aria-pressed="false">Hang be</button><button class="btn quiet small" id="full">Teljes képernyő</button><time></time></header>
   <main><section id="left"></section><section id="right"><div id="fit"></div></section></main>`;
+show.mount(root);
 const name = (p) => esc(d.names[p]);
 const score = (m, l) => `<div class="score">${[m.a, m.b].map((p, i) => `<div><span>${name(p)}</span><em class="serve ${ag.server(l) === i ? "" : "off"}"></em>${ag.wins(d) > 1 ? `<small>${l.g[i]}</small>` : ""}<b>${l.p[i]}</b></div>`).join("")}</div>`;
 const versus = (m) => `<strong><span>${name(m.a)}</span><i>–</i><span>${name(m.b)}</span></strong>`;
@@ -38,7 +40,7 @@ function fit() {
     if (box.scrollHeight <= room.clientHeight && box.scrollWidth <= room.clientWidth && [...box.querySelectorAll(".ko-scroll,.groups section")].every((x) => x.scrollWidth <= x.clientWidth + 1)) break;
   }
 }
-const message = (a, b) => { d = null; $("#left").innerHTML = `<div class="t-now"><div><p>${a}</p><strong>${b}</strong></div></div>`; $("#fit").innerHTML = ""; };
+const message = (a, b) => { d = null; show.hide(); $("#again").hidden = true; $("#left").innerHTML = `<div class="t-now"><div><p>${a}</p><strong>${b}</strong></div></div>`; $("#fit").innerHTML = ""; };
 
 async function load() {
   try {
@@ -47,7 +49,8 @@ async function load() {
     if (key === last) return;
     last = key;
     if (!row?.published) return message("Hamarosan kezdünk", "A sorsolás még nem nyilvános");
-    d = row.data; live = row.live || {}; left();
+    const before = d; d = row.data; live = row.live || {}; left();
+    $("#again").hidden = !ag.podium(d); show.react(before, d, title);
     const data = JSON.stringify(d); if (data !== drawn) { drawn = data; right(); }
     const now = ag.nowPlaying(d, live).now.map((m) => m.key).join(), fresh = shown && shown !== now; shown = now;
     if (fresh) { $("#left").classList.remove("new"); void $("#left").offsetWidth; $("#left").classList.add("new"); }
@@ -57,10 +60,12 @@ const clock = () => { $("time").textContent = new Date().toLocaleTimeString("hu-
 // Ne aludjon el a képernyő, amíg ez az oldal látszik.
 const awake = async () => { try { await navigator.wakeLock?.request("screen"); } catch {} };
 $("#full").onclick = () => { root.requestFullscreen?.().catch(() => {}); awake(); };
+$("#again").onclick = () => show.champion(d, title);
+$("#snd").onclick = (e) => { const on = e.target.getAttribute("aria-pressed") !== "true"; e.target.setAttribute("aria-pressed", on); e.target.textContent = on ? "Hang ki" : "Hang be"; show.sound(on); };
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { awake(); load(); } });
 document.addEventListener("fullscreenchange", () => { $("#full").hidden = !!document.fullscreenElement; });
 addEventListener("resize", fit);
 clock(); setInterval(clock, 5000); awake(); load(); setInterval(load, 2000);
 setInterval(() => { if (d && !d.ko && d.g.length > 4) { page++; right(); } }, 12000);
 document.fonts?.ready.then(fit);
-db.list("events").then((l) => { const e = l.find((x) => x.id === id); if (e) $("h1").textContent = e.name; }).catch(() => {});
+db.list("events").then((l) => { const e = l.find((x) => x.id === id); if (e) $("h1").textContent = title = e.name; }).catch(() => {});
