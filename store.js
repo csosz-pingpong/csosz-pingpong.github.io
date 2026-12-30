@@ -104,7 +104,18 @@ export async function put(table, row) {
     return save();
   }
   const { id, ...rest } = row;
-  await call(id ? `/rest/v1/${table}?id=eq.${encodeURIComponent(id)}` : `/rest/v1/${table}`, { method: id ? "PATCH" : "POST", body: rest });
+  const saved = await call(id ? `/rest/v1/${table}?id=eq.${encodeURIComponent(id)}` : `/rest/v1/${table}`, { method: id ? "PATCH" : "POST", body: rest, headers: { Prefer: "return=representation" } });
+  return saved?.[0]?.id;
+}
+
+/* A pontos cím és a tudnivalók: csak az admin látja, a nevezők levélben kapják meg. */
+export async function eventInfo(id) {
+  if (demo || !id) return {};
+  return (await call(`/rest/v1/event_info?select=*&event_id=eq.${encodeURIComponent(id)}`))[0] || {};
+}
+export async function putEventInfo(id, info) {
+  if (demo) return;
+  await call("/rest/v1/event_info", { method: "POST", body: { event_id: id, ...info }, headers: { Prefer: "resolution=merge-duplicates" } });
 }
 
 export async function remove(table, id) {

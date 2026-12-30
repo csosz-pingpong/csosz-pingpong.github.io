@@ -1,5 +1,5 @@
 import { config } from "./config.js?v=7";
-import * as db from "./store.js?v=7";
+import * as db from "./store.js?v=15";
 import { startRally } from "./hero.js?v=4";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -101,7 +101,7 @@ const views = {
     <p><strong>Milyen adatokat kérünk?</strong><br>Nevet, születési dátumot, e-mail-címet és a választott versenyszámot. Megadhatsz telefonszámot, klubot és megjegyzést is. Kiskorú versenyzőnél a szülő vagy gondviselő nevét is kérjük.</p>
     <p><strong>Mire használjuk?</strong><br>A verseny megszervezésére, a korosztály ellenőrzésére és a kapcsolattartásra.</p>
     <p><strong>Mi nyilvános?</strong><br>A nevezéseknek csak a száma látszik az oldalon. Az eredmények között a helyezettek neve és klubja jelenik meg.</p>
-    <p><strong>Hol tároljuk?</strong><br>A nevezéseket a Supabase nevű szolgáltató németországi szerverén tároljuk. Csak a verseny szervezői férnek hozzájuk.</p>
+    <p><strong>Hol tároljuk?</strong><br>A nevezéseket a Supabase nevű szolgáltató németországi szerverén tároljuk. Csak a verseny szervezői férnek hozzájuk. A visszaigazoló levelet a Google szolgáltatásával (Gmail) küldjük.</p>
     <p><strong>Meddig őrizzük?</strong><br>A nevezéskor megadott adatokat a verseny után legfeljebb 1 évig őrizzük, utána töröljük.</p>
     <p><strong>Milyen jogaid vannak?</strong><br>Kérheted az adataid megtekintését, javítását és törlését, és bármikor visszavonhatod a hozzájárulásodat. Panasszal a Nemzeti Adatvédelmi és Információszabadság Hatósághoz fordulhatsz.</p></div>`),
 };
@@ -112,7 +112,7 @@ function entryForm(e) {
     ${field("name", "Versenyző neve", 'required minlength="3" maxlength="120" autocomplete="name"')}
     ${field("birth_date", "Születési dátum", `type="date" required min="1900-01-01" max="${today}" autocomplete="bday"`)}
     <div data-guardian hidden>${field("guardian", "Szülő vagy gondviselő neve", 'maxlength="120"', "18 év alatti versenyzőnél kötelező.")}</div>
-    ${field("email", "E-mail-cím", 'type="email" required maxlength="200" autocomplete="email"')}
+    ${field("email", "E-mail-cím (ide küldjük a pontos helyszínt)", 'type="email" required maxlength="200" autocomplete="email"')}
     ${field("phone", "Telefonszám (nem kötelező)", 'type="tel" maxlength="40" autocomplete="tel"')}
     ${field("club", "Klub vagy település (nem kötelező)", 'maxlength="120"')}
     <fieldset><legend>Versenyszám</legend>${(e.categories || []).map((c) => `<label class="chip"><input type="checkbox" name="categories" value="${esc(c)}"><span>${esc(c)}</span></label>`).join("")}</fieldset>
@@ -147,7 +147,7 @@ function wireForm() {
     try {
       await db.submitEntry({ event_id: ev.id, name: v("name"), birth_date: v("birth_date"), guardian: minor() ? v("guardian") : "", email: v("email"), phone: v("phone"), club: v("club"), categories: cats, note: v("note"), consent: true });
       const box = $(".entry");
-      box.innerHTML = `<div class="done" tabindex="-1"><span class="ball" aria-hidden="true"></span><h2>Megvan a nevezésed</h2><p>${esc(v("name"))}, várunk a versenyen: ${esc(ev.name)}, ${fmt(ev.date)}</p><p>${esc(cats.join(", "))}</p>${db.demo ? "<p><small>Próbamód: a nevezés csak ebben a böngészőben tárolódik.</small></p>" : ""}</div>`;
+      box.innerHTML = `<div class="done" tabindex="-1"><span class="ball" aria-hidden="true"></span><h2>Megvan a nevezésed</h2><p>${esc(v("name"))}, várunk a versenyen: ${esc(ev.name)}, ${fmt(ev.date)}</p><p>${esc(cats.join(", "))}</p><p>A pontos helyszínt és a tudnivalókat e-mailben küldjük ide: ${esc(v("email"))}. Ha pár percen belül nem látod, nézd meg a levélszemét mappát is.</p>${db.demo ? "<p><small>Próbamód: a nevezés csak ebben a böngészőben tárolódik.</small></p>" : ""}</div>`;
       $(".done").focus();
       data.counts = await db.counts().catch(() => data.counts);
     } catch (e2) { fail(e2.message); btn.disabled = false; btn.textContent = "Nevezés elküldése"; }
