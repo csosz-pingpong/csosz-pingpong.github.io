@@ -1,6 +1,7 @@
 import { config } from "./config.js?v=7";
-import * as db from "./store.js?v=15";
+import * as db from "./store.js?v=16";
 import { startRally } from "./hero.js?v=4";
+import { liveHtml } from "./agrajz.js?v=1";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -55,7 +56,7 @@ const views = {
     return `<section class="hero"><canvas aria-hidden="true"></canvas>
       <div class="wrap hero-in"><h1><span class="ln"><span>Az asztal áll.</span></span> <span class="ln"><span>Te jössz.</span></span></h1>
       <p>Pingpongversenyek és kupák a Csanaki Olimpiai Szövetség rendezésében.</p>
-      <div class="actions"><a class="btn" href="#/versenyek">Nevezés</a><a class="btn quiet" href="#/eredmenyek">Eredmények</a></div></div>
+      <div class="actions"><a class="btn" href="#/versenyek">Nevezés</a>${first && data.brackets.includes(first.id) ? `<a class="btn quiet" href="#/agrajz/${esc(first.id)}">Csoportok és ágrajz</a>` : `<a class="btn quiet" href="#/eredmenyek">Eredmények</a>`}</div></div>
       ${first ? `<a class="next" href="#/versenyek/${esc(first.id)}"><span class="wrap"><span class="next-name"><small>Következő verseny</small><strong>${esc(first.name)}</strong></span>
         <span><small>Időpont</small>${fmt(first.date, { month: "long", day: "numeric" })}</span><span class="next-place"><small>Helyszín</small>${esc(place(first))}</span>
         <span><small>Kezdésig</small>${days ? `<span data-count="${days}">${days}</span> nap` : "Ma!"}</span></span></a>` : ""}</section>
@@ -82,9 +83,13 @@ const views = {
     const e = data.events.find((x) => x.id === id);
     if (!e) return;
     const s = state(e), facts = [["Időpont", `${fmt(e.date, { year: "numeric", month: "long", day: "numeric", weekday: "long" })}${e.start_time ? `, ${esc(e.start_time)}` : ""}`], ["Helyszín", esc(place(e))], ["Nevezési határidő", fmt(e.deadline)], ["Versenyszámok", esc((e.categories || []).join(", "))], ["Lebonyolítás", esc(e.format)], ["Nevezési díj", esc(e.fee)], ["Létszám", e.capacity ? `${data.counts[e.id] || 0} nevezés, legfeljebb ${e.capacity}` : ""]];
-    return `<section class="wrap page">${more("#/versenyek", "Versenyek").replace("more", "more back")}<h1>${esc(e.name)}</h1>
+    return `<section class="wrap page">${more("#/versenyek", "Versenyek").replace("more", "more back")}<h1>${esc(e.name)}</h1>${data.brackets.includes(e.id) ? `<p class="live-link"><a class="btn" href="#/agrajz/${esc(e.id)}">Csoportok és ágrajz</a></p>` : ""}
       <div class="detail"><div><dl>${facts.filter((f) => f[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl><div class="prose">${paras(e.description)}</div>${mapBlock(e)}</div>
       <aside class="entry" id="nevezes">${s.open ? entryForm(e) : `<h2>${s.text}</h2><p>Erre a versenyre most nem lehet nevezni.</p>${more("#/versenyek", "Többi verseny")}`}</aside></div></section>`;
+  },
+  agrajz(id) {
+    const e = data.events.find((x) => x.id === id);
+    return e && `<section class="wrap page"><a class="more back" href="#/versenyek/${esc(e.id)}">A verseny adatai</a><h1>${esc(e.name)}</h1><div id="live" data-event="${esc(e.id)}"><p class="intro">Betöltés…</p></div></section>`;
   },
   eredmenyek: () => page("Eredmények", data.results.length ? `<div class="results">${data.results.map(resultBlock).join("")}</div>` : empty("A következő verseny után itt lesznek az eredmények.")),
   szovetseg() {
@@ -100,7 +105,7 @@ const views = {
     <p><strong>Ki kezeli az adatokat?</strong><br>A Csanaki Olimpiai Szövetség.${config.email ? ` Elérhetőség: ${esc(config.email)}` : ""}</p>
     <p><strong>Milyen adatokat kérünk?</strong><br>Nevet, születési dátumot, e-mail-címet és a választott versenyszámot. Megadhatsz telefonszámot, klubot és megjegyzést is. Kiskorú versenyzőnél a szülő vagy gondviselő nevét is kérjük.</p>
     <p><strong>Mire használjuk?</strong><br>A verseny megszervezésére, a korosztály ellenőrzésére és a kapcsolattartásra.</p>
-    <p><strong>Mi nyilvános?</strong><br>A nevezéseknek csak a száma látszik az oldalon. Az eredmények között a helyezettek neve és klubja jelenik meg.</p>
+    <p><strong>Mi nyilvános?</strong><br>A nevezéseknek csak a száma látszik az oldalon. A verseny csoportjaiban és ágrajzán a játékosok rövidített neve látszik, például „K. Bulcsú”. Az eredmények között a helyezettek neve és klubja jelenik meg.</p>
     <p><strong>Hol tároljuk?</strong><br>A nevezéseket a Supabase nevű szolgáltató németországi szerverén tároljuk. Csak a verseny szervezői férnek hozzájuk. A visszaigazoló levelet a Google szolgáltatásával (Gmail) küldjük.</p>
     <p><strong>Meddig őrizzük?</strong><br>A nevezéskor megadott adatokat a verseny után legfeljebb 1 évig őrizzük, utána töröljük.</p>
     <p><strong>Milyen jogaid vannak?</strong><br>Kérheted az adataid megtekintését, javítását és törlését, és bármikor visszavonhatod a hozzájárulásodat. Panasszal a Nemzeti Adatvédelmi és Információszabadság Hatósághoz fordulhatsz.</p></div>`),
@@ -154,6 +159,27 @@ function wireForm() {
   });
 }
 
+// Az ágrajz fél percenként magától frissül, amíg nyitva van az oldal.
+let liveTimer;
+function wireLive() {
+  clearInterval(liveTimer);
+  const box = $("#live"); if (!box) return;
+  let last;
+  const load = async () => {
+    if (!box.isConnected) return clearInterval(liveTimer);
+    if (document.hidden && last) return;
+    try {
+      const b = await db.bracket(box.dataset.event), key = JSON.stringify(b);
+      if (key === last) return;
+      const x = $(".ko-scroll", box)?.scrollLeft; last = key;
+      box.innerHTML = b?.published ? liveHtml(b.data) : `<p class="intro">A sorsolás még nem nyilvános. A verseny előtt itt lesznek a csoportok.</p>`;
+      if (x) $(".ko-scroll", box).scrollLeft = x;
+    } catch (e) { if (!last) box.innerHTML = `<p class="intro">${esc(e.message)}</p>`; }
+  };
+  load(); liveTimer = setInterval(load, 30000);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && $("#live")) wireLive(); });
+
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 let seen;
 function animate() {
@@ -200,7 +226,7 @@ function render(first) {
     if (!first) { scrollTo({ top: 0, behavior: "instant" }); $("#main").focus({ preventScroll: true }); }
     const cv = $(".hero canvas"); if (cv) stop = startRally(cv, { intro: first });
     animate();
-    wireForm();
+    wireForm(); wireLive();
   };
   !first && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches ? document.startViewTransition(paint).ready.catch(() => {}) : paint();
 }
@@ -219,8 +245,8 @@ addEventListener("scroll", () => {
 }, { passive: true });
 
 try {
-  const [events, news, results, counts] = await Promise.all([db.list("events"), db.list("news"), db.list("results"), db.counts()]);
-  data = { events, news, results, counts };
+  const [events, news, results, counts, brackets] = await Promise.all([db.list("events"), db.list("news"), db.list("results"), db.counts(), db.bracketIds().catch(() => [])]);
+  data = { events, news, results, counts, brackets };
   render(true); addEventListener("hashchange", () => render());
 } catch (e) {
   $("#main").innerHTML = page("Most nem tudjuk betölteni az oldalt", `<button class="btn" onclick="location.reload()">Újrapróbálom</button>`, esc(e.message));

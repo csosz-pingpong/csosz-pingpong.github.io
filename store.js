@@ -1,6 +1,7 @@
 import { config } from "./config.js?v=7";
 
-export const demo = !(config.supabaseUrl && config.supabaseKey);
+const local = ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("demo");
+export const demo = local || !(config.supabaseUrl && config.supabaseKey);
 const base = config.supabaseUrl.replace(/\/$/, "");
 
 export const isoDay = (d = new Date()) =>
@@ -118,6 +119,24 @@ export async function putEventInfo(id, info) {
   await call("/rest/v1/event_info", { method: "POST", body: { event_id: id, ...info }, headers: { Prefer: "resolution=merge-duplicates" } });
 }
 
+/* Ágrajz: versenyenként egy sor, a nyilvános oldal csak a közzétettet látja. */
+export async function bracket(id) {
+  if (demo) return load().brackets?.[id] || null;
+  return (await call(`/rest/v1/brackets?select=*&event_id=eq.${encodeURIComponent(id)}`))[0] || null;
+}
+export async function bracketIds() {
+  if (demo) return Object.entries(load().brackets || {}).filter(([, b]) => b.published).map(([id]) => id);
+  return (await call("/rest/v1/brackets?select=event_id&published=is.true")).map((b) => b.event_id);
+}
+export async function putBracket(id, data, published) {
+  if (demo) { (load().brackets ||= {})[id] = structuredClone({ event_id: id, data, published }); return save(); }
+  await call("/rest/v1/brackets", { method: "POST", body: { event_id: id, data, published }, headers: { Prefer: "resolution=merge-duplicates" } });
+}
+export async function removeBracket(id) {
+  if (demo) { delete load().brackets?.[id]; return save(); }
+  await call(`/rest/v1/brackets?event_id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
 export async function remove(table, id) {
   if (demo) { const d = load(); d[table] = d[table].filter((r) => r.id !== id); return save(); }
   await call(`/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -141,7 +160,7 @@ export async function submitEntry(e) {
   if (!ev || ev.deadline < isoDay()) throw new Error("Erre a versenyre már lezárult a nevezés.");
   if (live.some((x) => same(x.email, e.email) && same(x.name, e.name))) throw new Error("Ezzel a névvel és e-mail-címmel már van nevezés erre a versenyre.");
   if (ev.capacity && live.length >= ev.capacity) throw new Error("Ez a verseny közben betelt.");
-  d.entries.push({ ...e, id: crypto.randomUUID(), status: "new", created_at: new Date().toISOString() });
+  d.entries.push({ ...e, id: crypto.randomUUID(), status: "accepted", created_at: new Date().toISOString() });
   save();
 }
 
