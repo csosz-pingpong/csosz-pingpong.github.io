@@ -1,7 +1,8 @@
 import { config } from "./config.js?v=7";
 import * as db from "./store.js?v=16";
 import { startRally } from "./hero.js?v=4";
-import { liveHtml } from "./agrajz.js?v=1";
+import { POINTS, TAKING_PART, ranking, years } from "./ranglista.js?v=1";
+import { liveHtml } from "./agrajz.js?v=2";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -11,7 +12,7 @@ const paras = (t) => esc(t).split(/\n\s*\n/).map((p) => `<p>${p.replace(/\n/g, "
 const link = (u) => (/^https:\/\//.test(u) ? esc(u) : "");
 const pic = (u) => (/^(https:\/\/|data:image\/)/.test(u || "") ? `<img src="${esc(u)}" alt="" loading="lazy">` : "");
 const today = db.isoDay();
-const NAV = [["hirek", "Hírek"], ["versenyek", "Versenyek"], ["eredmenyek", "Eredmények"], ["szovetseg", "A szövetség"]];
+const NAV = [["hirek", "Hírek"], ["versenyek", "Versenyek"], ["eredmenyek", "Eredmények"], ["ranglista", "Ranglista"], ["szovetseg", "A szövetség"]];
 
 let data, stop = () => {};
 
@@ -37,7 +38,8 @@ const newsCard = (n, lead) => `<a class="news ${lead ? "lead" : ""} ${n.image ? 
   ${n.image ? `<span class="news-pic">${pic(n.image)}</span>` : ""}
   <span class="news-text"><span class="meta">${fmt(n.date)}${n.category ? ` · ${esc(n.category)}` : ""}</span><strong>${esc(n.title)}</strong><span>${esc(n.excerpt)}</span></span></a>`;
 const resultBlock = (r) => `<article class="result"><header><h3>${esc(r.event_name)}</h3><p>${r.category ? `${esc(r.category)} · ` : ""}${fmt(r.date)}</p></header>
-  <ol>${(r.standings || []).map((p) => `<li><strong>${esc(p.name)}</strong><span>${esc(p.club)}</span></li>`).join("")}</ol>
+  <ol>${(r.standings || []).slice(0, 4).map((p) => `<li><strong>${esc(p.name)}</strong><span>${esc(p.club)}</span></li>`).join("")}</ol>
+  ${(r.standings || []).length > 4 ? `<p class="others">További résztvevők: ${r.standings.slice(4).map((p) => esc(p.name)).join(", ")}</p>` : ""}
   ${r.final_score ? `<p class="final"><span>Döntő</span><b>${esc(r.final_score)}</b></p>` : ""}</article>`;
 const empty = (t) => `<p class="empty">${t}</p>`;
 const more = (href, t) => `<a class="more" href="${href}">${t}</a>`;
@@ -92,6 +94,17 @@ const views = {
     return e && `<section class="wrap page"><a class="more back" href="#/versenyek/${esc(e.id)}">A verseny adatai</a><h1>${esc(e.name)}</h1><div id="live" data-event="${esc(e.id)}"><p class="intro">Betöltés…</p></div></section>`;
   },
   eredmenyek: () => page("Eredmények", data.results.length ? `<div class="results">${data.results.map(resultBlock).join("")}</div>` : empty("A következő verseny után itt lesznek az eredmények.")),
+  ranglista(year = "") {
+    const all = years(data.results);
+    if (year && !all.includes(year)) return;
+    const rows = ranking(data.results, year);
+    if (!rows.length) return page("Ranglista", empty("Az első verseny után itt lesz a ranglista."));
+    const tab = (y, t) => `<a href="#/ranglista${y ? `/${y}` : ""}" ${y === year ? 'aria-current="page"' : ""}>${t}</a>`;
+    return page("Ranglista", `${all.length > 1 ? `<nav class="years" aria-label="Időszak">${tab("", "Összes")}${all.map((y) => tab(y, y)).join("")}</nav>` : ""}
+      <table class="rank"><thead><tr><th scope="col">Hely</th><th scope="col">Név</th><th scope="col">Verseny</th><th scope="col">Kupa</th><th scope="col">Pont</th></tr></thead>
+      <tbody>${rows.map((r) => `<tr class="${r.rank <= 3 ? `r${r.rank}` : ""}"><td>${r.rank}.</td><th scope="row">${esc(r.name)}</th><td>${r.events}</td><td>${r.wins}</td><td>${r.points}</td></tr>`).join("")}</tbody></table>
+      <p class="fine">Pontok versenyenként: ${POINTS.map((p, i) => `${i + 1}. hely ${p}`).join(", ")}, minden más résztvevő ${TAKING_PART}. Azonos pontszámnál a több megnyert kupa számít.</p>`, "Minden versenyen pontot lehet szerezni.");
+  },
   szovetseg() {
     const c = [["E-mail", config.email && `<a href="mailto:${esc(config.email)}">${esc(config.email)}</a>`], ["Telefon", config.phone && `<a href="tel:${esc(config.phone.replace(/\s/g, ""))}">${esc(config.phone)}</a>`], ["Cím", esc(config.address)], ["Facebook", link(config.facebook) && `<a href="${link(config.facebook)}">Facebook-oldalunk</a>`], ["Instagram", link(config.instagram) && `<a href="${link(config.instagram)}">Instagram-oldalunk</a>`]].filter((x) => x[1]);
     return `<section class="wrap page about"><div><h1>A szövetség</h1>${slogan}<p class="intro">2022 óta rendezünk pingpongversenyeket és kupákat Ménfőcsanakon, gyerekeknek és tiniknek.</p>
@@ -105,7 +118,7 @@ const views = {
     <p><strong>Ki kezeli az adatokat?</strong><br>A Csanaki Olimpiai Szövetség.${config.email ? ` Elérhetőség: ${esc(config.email)}` : ""}</p>
     <p><strong>Milyen adatokat kérünk?</strong><br>Nevet, születési dátumot, e-mail-címet és a választott versenyszámot. Megadhatsz telefonszámot, klubot és megjegyzést is. Kiskorú versenyzőnél a szülő vagy gondviselő nevét is kérjük.</p>
     <p><strong>Mire használjuk?</strong><br>A verseny megszervezésére, a korosztály ellenőrzésére és a kapcsolattartásra.</p>
-    <p><strong>Mi nyilvános?</strong><br>A nevezéseknek csak a száma látszik az oldalon. A verseny csoportjaiban és ágrajzán a játékosok rövidített neve látszik, például „K. Bulcsú”. Az eredmények között a helyezettek neve és klubja jelenik meg.</p>
+    <p><strong>Mi nyilvános?</strong><br>A nevezéseknek csak a száma látszik az oldalon. A verseny csoportjaiban és ágrajzán a játékosok rövidített neve látszik, például „K. Bulcsú”. Az eredmények között és a ranglistán a résztvevők rövidített neve, helyezése és pontszáma jelenik meg, az eredményeknél a klubjuk is.</p>
     <p><strong>Hol tároljuk?</strong><br>A nevezéseket a Supabase nevű szolgáltató németországi szerverén tároljuk. Csak a verseny szervezői férnek hozzájuk. A visszaigazoló levelet a Google szolgáltatásával (Gmail) küldjük.</p>
     <p><strong>Meddig őrizzük?</strong><br>A nevezéskor megadott adatokat a verseny után legfeljebb 1 évig őrizzük, utána töröljük.</p>
     <p><strong>Milyen jogaid vannak?</strong><br>Kérheted az adataid megtekintését, javítását és törlését, és bármikor visszavonhatod a hozzájárulásodat. Panasszal a Nemzeti Adatvédelmi és Információszabadság Hatósághoz fordulhatsz.</p></div>`),

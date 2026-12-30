@@ -147,3 +147,11 @@ footer{background:var(--deep);padding-block:56px 32px}footer .wrap{display:flex;
 .a-score{display:grid;grid-template-columns:1fr 64px 14px 64px 1fr;gap:10px;align-items:center;padding:8px 0}.a-score span:first-child{text-align:right}.a-score span:last-child{text-align:left}.a-score input{text-align:center;padding:8px 4px;min-height:46px}.a-score i{font-style:normal;text-align:center}
 .a-list{max-width:720px}.a-list h3{margin:28px 0 8px;font-size:1.1rem}
 @media(max-width:520px){.a-score{grid-template-columns:1fr 50px 8px 50px 1fr;gap:6px;font-size:.95rem}}
+
+/* ranglista */
+.others{padding-top:14px;color:#c3d0df;font-size:.94rem}
+.years{display:flex;flex-wrap:wrap;gap:8px;margin-top:36px}.years a{padding:9px 18px;border:1px solid #52677f;border-radius:22px;text-decoration:none}.years a[aria-current]{background:var(--chalk);color:#101a27;border-color:var(--chalk);font-weight:600}
+.rank{width:100%;max-width:900px;margin-top:36px;border-collapse:collapse;font-variant-numeric:tabular-nums}.rank th,.rank td{padding:16px 0 16px 14px;border-bottom:1px solid var(--line);text-align:right;font-weight:500}.rank tr>:first-child{padding-left:0;text-align:left;width:3.4em;color:var(--soft)}.rank tr>:nth-child(2){text-align:left}.rank thead th{color:var(--soft);font-weight:400;font-size:.9rem}.rank tbody th{font-weight:600;font-size:1.1rem}.rank tbody td:last-child{font-weight:700;font-size:1.15rem}
+.rank .r1 th{font-size:1.65rem;font-weight:700;letter-spacing:-.02em}.rank .r1 td:first-child,.rank .r1 td:last-child{color:var(--gold)}.rank .r2 th,.rank .r3 th{font-size:1.3rem}
+@media(max-width:520px){.rank th,.rank td{padding-left:8px}.rank thead th{font-size:.8rem}}
+.top nav a{white-space:nowrap}@media(min-width:901px) and (max-width:1180px){.top nav{gap:18px}.top nav a:not(.btn){font-size:.92rem}.top .brand img,.top.solid .brand img{height:62px}}

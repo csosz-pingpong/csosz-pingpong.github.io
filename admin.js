@@ -1,5 +1,5 @@
 import * as db from "./store.js?v=16";
-import * as ag from "./agrajz.js?v=1";
+import * as ag from "./agrajz.js?v=2";
 const root = document.querySelector("#admin");
 const $ = (s, r = root) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -9,7 +9,7 @@ const T = {
   bracket: { tab: "Ágrajz" },
   events: { tab: "Versenyek", add: "Új verseny", title: "name", fields: [["name", "Verseny neve", "text", 1], ["date", "Időpont", "date", 1], ["start_time", "Kezdés", "time"], ["venue", "Helyszín"], ["city", "Település"], ["deadline", "Nevezési határidő", "date", 1], ["categories", "Versenyszámok, vesszővel elválasztva", "tags", 1], ["capacity", "Legnagyobb létszám (üresen nincs korlát)", "number"], ["fee", "Nevezési díj"], ["format", "Lebonyolítás"], ["description", "Leírás", "area"]] },
   news: { tab: "Hírek", add: "Új hír", title: "title", fields: [["title", "Cím", "text", 1], ["date", "Dátum", "date", 1], ["category", "Témakör"], ["excerpt", "Rövid bevezető", "area"], ["body", "Szöveg (üres sor = új bekezdés)", "area"], ["image", "Kép", "image"]] },
-  results: { tab: "Eredmények", add: "Új eredmény", title: "event_name", fields: [["event_name", "Verseny neve", "text", 1], ["date", "Dátum", "date", 1], ["category", "Versenyszám"], ["standings", "Helyezettek, soronként: Név; Klub", "places", 1], ["final_score", "Döntő eredménye, pl. 3 : 1"]] },
+  results: { tab: "Eredmények", add: "Új eredmény", title: "event_name", fields: [["event_name", "Verseny neve", "text", 1], ["date", "Dátum", "date", 1], ["category", "Versenyszám"], ["standings", "Résztvevők helyezés szerint, soronként: Név; Klub (a ranglista név szerint számol, ezért mindig ugyanúgy írjátok)", "places", 1], ["final_score", "Döntő eredménye, pl. 3 : 1"]] },
 };
 let tab = "entries", filter = "";
 
@@ -105,7 +105,7 @@ function bracketEdit(box, id, row) {
   const ko = ag.koMatches(d), titles = [...new Set(ko.map((m) => ag.roundName(d, m.key)))];
   box.innerHTML = `<div class="actions"><button class="btn small" id="pub">${row.published ? "Elrejtés az oldalról" : "Közzététel az oldalon"}</button>${row.published ? `<a class="btn quiet small" href="index.html${location.search}#/agrajz/${esc(id)}" target="_blank">Megnézem az oldalon</a>` : ""}${started ? "" : `<button class="btn quiet small" id="again">Újrasorsolás</button>`}<button class="btn quiet small" id="drop">Sorsolás törlése</button></div>
     <p class="a-note">${row.published ? "Nyilvános: mindenki láthatja, az eredmények fél percen belül megjelennek." : "Még csak ti látjátok."}</p>
-    ${top ? `<div class="a-next"><p>Vége a versenynek</p><h2>${esc(top[0])} nyert</h2><p>${top.slice(1, 3).map((n, i) => `${i + 2}. ${esc(n)}`).join(", ")}</p></div>`
+    ${top ? `<div class="a-next"><p>Vége a versenynek</p><h2>${esc(top[0])} nyert</h2><p>${top.slice(1, 3).map((n, i) => `${i + 2}. ${esc(n)}`).join(", ")}</p><button class="btn" id="toresults">Átvitel az eredményekhez</button><p class="a-note">Felkerül az Eredmények közé, és mindenki megkapja a pontját a ranglistán.</p></div>`
     : next ? `<form class="a-next" data-key="${next.key}"><p>Következő meccs · ${ag.roundName(d, next.key)}</p><div class="a-score">${inputs(next)}</div><p class="error" role="alert"></p><button class="btn">Eredmény mentése</button></form>`
     : !d.ko ? `<div class="a-next"><p>Minden csoportmeccs megvan.</p><button class="btn" id="ko">Kiesés indítása</button></div>` : ""}
     <div class="a-list">${ko.length ? `${titles.map((t) => `<h3>${t}</h3>${rows(ko.filter((m) => ag.roundName(d, m.key) === t))}`).join("")}<p class="a-note">A csoporteredmények a kiesés alatt zárolva vannak.</p><button class="btn quiet small" id="back">Kiesés törlése, vissza a csoportokhoz</button>` : ""}
@@ -122,6 +122,13 @@ function bracketEdit(box, id, row) {
   $("#pub").onclick = () => save(() => {}, !row.published);
   $("#drop").onclick = () => { if (confirm("Törlöd a sorsolást és minden beírt eredményt?")) guard(async () => { await db.removeBracket(id); show(); }); };
   if ($("#again")) $("#again").onclick = () => save((c) => Object.assign(c, ag.draw(c.names, c.size, c.k)));
+  if ($("#toresults")) $("#toresults").onclick = () => guard(async () => {
+    const ev = (await db.list("events", { all: true })).find((e) => e.id === id), end = ag.finalOrder(d);
+    const old = (await db.list("results", { all: true })).find((r) => r.event_name === ev.name && r.date === ev.date);
+    if (!confirm(`${old ? "Ennek a versenynek már van eredménye, ezt felülírjuk." : "Nyilvánosan megjelenik az oldalon."} Folytatod?`)) return;
+    await db.put("results", { ...(old ? { id: old.id } : {}), event_name: ev.name, date: ev.date, category: (ev.categories || []).length === 1 ? ev.categories[0] : "", final_score: end.final, standings: end.names.map((name) => ({ name, club: "" })), published: true });
+    tab = "results"; show();
+  });
   if ($("#ko")) $("#ko").onclick = () => save((c) => ag.startKo(c));
   if ($("#back")) $("#back").onclick = () => { if (confirm("A kieséses meccsek eredményei elvesznek. Folytatod?")) save((c) => { c.ko = null; for (const k of Object.keys(c.s)) if (k[0] !== "g") delete c.s[k]; }); };
   const nf = $("form.a-next", box);

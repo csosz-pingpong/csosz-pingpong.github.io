@@ -63,11 +63,14 @@ export function standings(d, g) {
 export const groupsDone = (d) => groupMatches(d).every((m) => m.score);
 
 /* ---------- Egyenes kiesés ---------- */
-export function startKo(d) {
+const ranked = (d) => {
   const all = d.g.flatMap((_, g) => standings(d, g).map((r, place) => ({ ...r, g, place })));
   const per = (r, v) => (r.n ? v / r.n : 0);
   all.sort((a, b) => a.place - b.place || per(b, b.w) - per(a, a.w) || per(b, b.sw - b.sl) - per(a, a.sw - a.sl) || per(b, b.sw) - per(a, a.sw) || a.g - b.g);
-  const seeds = all.slice(0, d.k);
+  return all;
+};
+export function startKo(d) {
+  const seeds = ranked(d).slice(0, d.k);
   let order = [0];
   while (order.length < d.k) { const n = order.length * 2; order = order.flatMap((x) => [x, n - 1 - x]); }
   const slots = order.map((i) => seeds[i]);
@@ -114,6 +117,14 @@ export function podium(d) {
   const { rounds, bronze } = koRounds(d), final = rounds.at(-1)?.[0];
   if (!final?.score || (bronze && !bronze.score)) return null;
   return [won(final), lost(final), ...(bronze ? [won(bronze), lost(bronze)] : [])].map((p) => d.names[p]);
+}
+// Teljes végeredmény: dobogó, aztán akik kiestek, végül a csoportkörben maradtak.
+export function finalOrder(d) {
+  const top = podium(d); if (!top) return null;
+  const [a, b] = koRounds(d).rounds.at(-1)[0].score;
+  const rest = ranked(d).map((r) => r.p).filter((p) => !top.includes(d.names[p]));
+  const names = [...top, ...[...rest.filter((p) => d.ko.includes(p)), ...rest.filter((p) => !d.ko.includes(p))].map((p) => d.names[p])];
+  return { names, final: `${Math.max(a, b)} : ${Math.min(a, b)}` };
 }
 export const roundName = (d, key) => {
   if (key === "b") return "Bronzmeccs";
