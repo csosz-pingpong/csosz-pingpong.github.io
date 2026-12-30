@@ -58,7 +58,7 @@ const views = {
     return `<section class="hero"><canvas aria-hidden="true"></canvas>
       <div class="wrap hero-in"><h1><span class="ln"><span>Az asztal áll.</span></span> <span class="ln"><span>Te jössz.</span></span></h1>
       <p>Pingpongversenyek és kupák a Csanaki Olimpiai Szövetség rendezésében.</p>
-      <div class="actions"><a class="btn" href="#/versenyek">Nevezés</a>${first && data.brackets.includes(first.id) ? `<a class="btn quiet" href="#/agrajz/${esc(first.id)}">Csoportok és ágrajz</a>` : `<a class="btn quiet" href="#/eredmenyek">Eredmények</a>`}</div></div>
+      <div class="actions"><a class="btn" href="#/versenyek">Nevezés</a>${first && data.brackets.includes(first.id) ? `<a class="btn quiet" href="#/agrajz/${esc(first.id)}">${first.date === today ? "Élő közvetítés" : "Csoportok és ágrajz"}</a>` : `<a class="btn quiet" href="#/eredmenyek">Eredmények</a>`}</div></div>
       ${first ? `<a class="next" href="#/versenyek/${esc(first.id)}"><span class="wrap"><span class="next-name"><small>Következő verseny</small><strong>${esc(first.name)}</strong></span>
         <span><small>Időpont</small>${fmt(first.date, { month: "long", day: "numeric" })}</span><span class="next-place"><small>Helyszín</small>${esc(place(first))}</span>
         <span><small>Kezdésig</small>${days ? `<span data-count="${days}">${days}</span> nap` : "Ma!"}</span></span></a>` : ""}</section>
@@ -85,7 +85,7 @@ const views = {
     const e = data.events.find((x) => x.id === id);
     if (!e) return;
     const s = state(e), facts = [["Időpont", `${fmt(e.date, { year: "numeric", month: "long", day: "numeric", weekday: "long" })}${e.start_time ? `, ${esc(e.start_time)}` : ""}`], ["Helyszín", esc(place(e))], ["Nevezési határidő", fmt(e.deadline)], ["Versenyszámok", esc((e.categories || []).join(", "))], ["Lebonyolítás", esc(e.format)], ["Nevezési díj", esc(e.fee)], ["Létszám", e.capacity ? `${data.counts[e.id] || 0} nevezés, legfeljebb ${e.capacity}` : ""]];
-    return `<section class="wrap page">${more("#/versenyek", "Versenyek").replace("more", "more back")}<h1>${esc(e.name)}</h1>${data.brackets.includes(e.id) ? `<p class="live-link"><a class="btn" href="#/agrajz/${esc(e.id)}">Csoportok és ágrajz</a></p>` : ""}
+    return `<section class="wrap page">${more("#/versenyek", "Versenyek").replace("more", "more back")}<h1>${esc(e.name)}</h1>${data.brackets.includes(e.id) ? `<p class="live-link"><a class="btn" href="#/agrajz/${esc(e.id)}">${e.date === today ? "Élő közvetítés" : "Csoportok és ágrajz"}</a></p>` : ""}
       <div class="detail"><div><dl>${facts.filter((f) => f[1]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl><div class="prose">${paras(e.description)}</div>${mapBlock(e)}</div>
       <aside class="entry" id="nevezes">${s.open ? entryForm(e) : `<h2>${s.text}</h2><p>Erre a versenyre most nem lehet nevezni.</p>${more("#/versenyek", "Többi verseny")}`}</aside></div></section>`;
   },

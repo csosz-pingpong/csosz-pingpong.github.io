@@ -6,6 +6,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const STATUS = { new: "Új", accepted: "Elfogadva", cancelled: "Törölve" };
 const T = {
   entries: { tab: "Nevezések" },
+  live: { tab: "Élő adás" },
   bracket: { tab: "Ágrajz" },
   events: { tab: "Versenyek", add: "Új verseny", title: "name", fields: [["name", "Verseny neve", "text", 1], ["date", "Időpont", "date", 1], ["start_time", "Kezdés", "time"], ["venue", "Helyszín"], ["city", "Település"], ["deadline", "Nevezési határidő", "date", 1], ["categories", "Versenyszámok, vesszővel elválasztva", "tags", 1], ["capacity", "Legnagyobb létszám (üresen nincs korlát)", "number"], ["fee", "Nevezési díj"], ["format", "Lebonyolítás"], ["description", "Leírás", "area"]] },
   news: { tab: "Hírek", add: "Új hír", title: "title", fields: [["title", "Cím", "text", 1], ["date", "Dátum", "date", 1], ["category", "Témakör"], ["excerpt", "Rövid bevezető", "area"], ["body", "Szöveg (üres sor = új bekezdés)", "area"], ["image", "Kép", "image"]] },
@@ -34,7 +35,7 @@ const guard = async (fn) => { try { await fn(); } catch (e) { if (!db.signedIn()
 const show = () => guard(async () => {
   root.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === tab));
   const here = tab, body = $("#body");
-  if (here === "bracket") return bracketTab(body);
+  if (here === "bracket" || here === "live") return bracketTab(body);
   const rows = await db.list(here, { all: true }), events = here === "entries" ? await db.list("events", { all: true }) : [];
   if (here !== tab) return;
   if (here === "entries") return entries(body, rows, events);
@@ -69,17 +70,23 @@ function entries(body, all, events) {
 /* ---------- Sorsolás és ágrajz ---------- */
 let bracketEvent = "";
 async function bracketTab(body) {
+  const here = tab;
   const events = await db.list("events", { all: true });
-  if (tab !== "bracket") return;
+  if (tab !== here) return;
   if (!events.length) { body.innerHTML = `<p class="empty">Előbb vegyél fel egy versenyt.</p>`; return; }
   if (!events.some((e) => e.id === bracketEvent)) bracketEvent = (events.find((e) => e.date >= db.isoDay()) || events.at(-1)).id;
   const id = bracketEvent, row = await db.bracket(id);
-  if (tab !== "bracket" || id !== bracketEvent) return;
-  body.innerHTML = `<div class="a-bar"><h2>Ágrajz</h2><select aria-label="Verseny">${events.map((e) => `<option value="${esc(e.id)}" ${e.id === id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select></div><div id="bk"></div>`;
+  if (tab !== here || id !== bracketEvent) return;
+  body.innerHTML = `<div class="a-bar"><h2>${T[here].tab}</h2><select aria-label="Verseny">${events.map((e) => `<option value="${esc(e.id)}" ${e.id === id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select></div><div id="bk"></div>`;
   $(".a-bar select").onchange = (e) => { bracketEvent = e.target.value; show(); };
   if (row) return bracketEdit($("#bk"), id, row);
+  if (here === "live") {
+    $("#bk").innerHTML = `<div class="a-next"><h2>Előbb sorsolni kell</h2><p>A sorsolás után innen indítható az élő adás.</p><button class="btn" id="todraw">Sorsolás</button></div>`;
+    $("#todraw").onclick = () => { tab = "bracket"; show(); };
+    return;
+  }
   const names = (await db.list("entries", { all: true })).filter((e) => e.event_id === id && e.status === "accepted").reverse().map((e) => ag.shortName(e.name));
-  if (tab === "bracket" && id === bracketEvent) bracketSetup($("#bk"), id, ag.uniqueNames(names));
+  if (tab === here && id === bracketEvent) bracketSetup($("#bk"), id, ag.uniqueNames(names));
 }
 function bracketSetup(box, id, names, size = 4) {
   box.innerHTML = `<form class="a-draw"><label class="field"><span>Játékosok, soronként egy</span><textarea name="names" rows="10">${esc(names.join("\n"))}</textarea><small>Az elfogadott nevezőkből töltöttük ki, rövidített névvel, mert az ágrajz nyilvános. Aki nem jött el, azt töröld ki.</small></label>
@@ -100,18 +107,21 @@ function bracketSetup(box, id, names, size = 4) {
 let bracketPoll;
 function bracketEdit(box, id, row) {
   clearInterval(bracketPoll);
+  const onAir = tab === "live", tv = `kivetito.html?verseny=${encodeURIComponent(id)}${db.demo ? "&demo" : ""}`;
   const d = row.data, live = row.live || {}, y = scrollY, started = Object.keys(d.s).length + Object.keys(live).length > 0, { now } = ag.nowPlaying(d, live), top = ag.podium(d);
   const name = (p) => (p === null ? "…" : esc(d.names[p]));
   const inputs = (m, off) => `<span>${name(m.a)}</span><input data-side="0" type="number" inputmode="numeric" min="0" max="99" value="${m.score?.[0] ?? ""}" aria-label="${name(m.a)} eredménye" ${off ? "disabled" : ""}><i>:</i><input data-side="1" type="number" inputmode="numeric" min="0" max="99" value="${m.score?.[1] ?? ""}" aria-label="${name(m.b)} eredménye" ${off ? "disabled" : ""}><span>${name(m.b)}</span>`;
   const rows = (ms, lock) => ms.map((m) => `<div class="a-score" data-key="${m.key}">${inputs(m, lock || m.a === null || m.b === null)}</div>`).join("");
   const ko = ag.koMatches(d), titles = [...new Set(ko.map((m) => ag.roundName(d, m.key)))];
-  box.innerHTML = `<div class="actions"><button class="btn small" id="pub">${row.published ? "Elrejtés az oldalról" : "Közzététel az oldalon"}</button>${row.published ? `<a class="btn quiet small" href="index.html${location.search}#/agrajz/${esc(id)}" target="_blank">Megnézem az oldalon</a><a class="btn quiet small" href="kivetito.html?verseny=${esc(id)}${db.demo ? "&demo" : ""}" target="_blank">Kivetítő</a>` : ""}${started ? "" : `<button class="btn quiet small" id="again">Újrasorsolás</button>`}<button class="btn quiet small" id="drop">Sorsolás törlése</button></div>
-    <p class="a-note">${row.published ? "Nyilvános: az állás és az eredmények pár másodpercen belül megjelennek." : "Még csak ti látjátok."}</p>
+  const air = `<div class="a-air ${row.published ? "on" : ""}"><h2>${row.published ? "Élő adás megy" : "Az adás áll"}</h2><p>${row.published ? "Minden pont pár másodpercen belül látszik a kivetítőn és az oldalon." : "Indításkor megnyílik a kivetítő nézet, és az oldalon is követhető lesz a verseny."}</p>
+    <div class="actions">${row.published ? `<a class="btn" href="${esc(tv)}" target="_blank">Kivetítő megnyitása</a><button class="btn quiet" id="stop">Adás leállítása</button>` : `<button class="btn" id="start">Élő adás indítása</button>`}</div></div>`;
+  box.innerHTML = (onAir ? air : "") + `<div class="actions" ${onAir ? "hidden" : ""}><button class="btn small" id="pub">${row.published ? "Elrejtés az oldalról" : "Közzététel az oldalon"}</button>${row.published ? `<a class="btn quiet small" href="index.html${location.search}#/agrajz/${esc(id)}" target="_blank">Megnézem az oldalon</a><a class="btn quiet small" href="kivetito.html?verseny=${esc(id)}${db.demo ? "&demo" : ""}" target="_blank">Kivetítő</a>` : ""}${started ? "" : `<button class="btn quiet small" id="again">Újrasorsolás</button>`}<button class="btn quiet small" id="drop">Sorsolás törlése</button></div>
+    <p class="a-note" ${onAir ? "hidden" : ""}>${row.published ? "Nyilvános: az állás és az eredmények pár másodpercen belül megjelennek." : "Még csak ti látjátok."}</p>
     ${top ? `<div class="a-next"><p>Vége a versenynek</p><h2>${esc(top[0])} nyert</h2><p>${top.slice(1, 3).map((n, i) => `${i + 2}. ${esc(n)}`).join(", ")}</p><button class="btn" id="toresults">Átvitel az eredményekhez</button><p class="a-note">Felkerül az Eredmények közé, és mindenki megkapja a pontját a ranglistán.</p></div>`
     : now.length ? now.map((m) => `<div class="a-next" data-live="${m.key}"></div>`).join("")
     : !d.ko ? `<div class="a-next"><p>Minden csoportmeccs megvan.</p><button class="btn" id="ko">Kiesés indítása</button></div>` : ""}
     <p class="error" id="net" role="status"></p>
-    <div class="a-list"><p class="a-note">Eredményt itt is beírhatsz vagy javíthatsz. ${ag.scoreHelp(d)}</p>${ko.length ? `${titles.map((t) => `<h3>${t}</h3>${rows(ko.filter((m) => ag.roundName(d, m.key) === t))}`).join("")}<p class="a-note">A csoporteredmények a kiesés alatt zárolva vannak.</p><button class="btn quiet small" id="back">Kiesés törlése, vissza a csoportokhoz</button>` : ""}
+    <div class="a-list" ${onAir ? "hidden" : ""}><p class="a-note">Eredményt itt is beírhatsz vagy javíthatsz. ${ag.scoreHelp(d)}</p>${ko.length ? `${titles.map((t) => `<h3>${t}</h3>${rows(ko.filter((m) => ag.roundName(d, m.key) === t))}`).join("")}<p class="a-note">A csoporteredmények a kiesés alatt zárolva vannak.</p><button class="btn quiet small" id="back">Kiesés törlése, vissza a csoportokhoz</button>` : ""}
     ${d.g.map((_, g) => `<h3>${String.fromCharCode(65 + g)} csoport</h3>${rows(ag.groupMatches(d, g), !!d.ko)}`).join("")}</div>`;
   scrollTo(0, y);
 
@@ -174,6 +184,9 @@ function bracketEdit(box, id, row) {
     if (JSON.stringify([r.data, r.live, r.published]) !== JSON.stringify([d, live, row.published])) bracketEdit(box, id, r);
   }, 6000);
 
+  // Az ablakot rögtön a kattintáskor nyitjuk, különben a böngésző letiltaná; a nézet magától elindul.
+  if ($("#start")) $("#start").onclick = () => { window.open(tv, "_blank"); save(() => {}, { published: true }); };
+  if ($("#stop")) $("#stop").onclick = () => { if (confirm("Leállítod az adást? A csoportok és az ágrajz is lekerül az oldalról, az eredmények megmaradnak.")) save(() => {}, { published: false }); };
   $("#pub").onclick = () => save(() => {}, { published: !row.published });
   $("#drop").onclick = () => { if (confirm("Törlöd a sorsolást és minden beírt eredményt?")) guard(async () => { await db.removeBracket(id); show(); }); };
   if ($("#again")) $("#again").onclick = () => save((c) => Object.assign(c, ag.draw(c.names, c.size, c.k)), { fresh: true });
