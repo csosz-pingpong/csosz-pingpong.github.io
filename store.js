@@ -128,9 +128,14 @@ export async function bracketIds() {
   if (demo) return Object.entries(load().brackets || {}).filter(([, b]) => b.published).map(([id]) => id);
   return (await call("/rest/v1/brackets?select=event_id&published=is.true")).map((b) => b.event_id);
 }
-export async function putBracket(id, data, published) {
-  if (demo) { (load().brackets ||= {})[id] = structuredClone({ event_id: id, data, published }); return save(); }
-  await call("/rest/v1/brackets", { method: "POST", body: { event_id: id, data, published }, headers: { Prefer: "resolution=merge-duplicates" } });
+export async function putBracket(id, data, published, fresh) {
+  if (demo) { const b = (load().brackets ||= {}); b[id] = structuredClone({ event_id: id, data, published, live: fresh ? {} : b[id]?.live || {} }); return save(); }
+  await call("/rest/v1/brackets", { method: "POST", body: { event_id: id, data, published, ...(fresh ? { live: {} } : {}) }, headers: { Prefer: "resolution=merge-duplicates" } });
+}
+// Az élő állás meccsenként külön mentődik; state = null törli.
+export async function liveScore(id, match, state) {
+  if (demo) { const l = (load().brackets[id].live ||= {}); if (state) l[match] = structuredClone(state); else delete l[match]; return save(); }
+  await call("/rest/v1/rpc/live_score", { method: "POST", body: { event: id, match, state } });
 }
 export async function removeBracket(id) {
   if (demo) { delete load().brackets?.[id]; return save(); }

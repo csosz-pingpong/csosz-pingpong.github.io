@@ -1,8 +1,8 @@
 import { config } from "./config.js?v=7";
-import * as db from "./store.js?v=16";
+import * as db from "./store.js?v=17";
 import { startRally } from "./hero.js?v=4";
 import { POINTS, TAKING_PART, ranking, years } from "./ranglista.js?v=1";
-import { liveHtml } from "./agrajz.js?v=2";
+import { liveHtml } from "./agrajz.js?v=4";
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -172,7 +172,7 @@ function wireForm() {
   });
 }
 
-// Az ágrajz fél percenként magától frissül, amíg nyitva van az oldal.
+// Az ágrajz pár másodpercenként magától frissül, amíg nyitva van az oldal.
 let liveTimer;
 function wireLive() {
   clearInterval(liveTimer);
@@ -185,11 +185,11 @@ function wireLive() {
       const b = await db.bracket(box.dataset.event), key = JSON.stringify(b);
       if (key === last) return;
       const x = $(".ko-scroll", box)?.scrollLeft; last = key;
-      box.innerHTML = b?.published ? liveHtml(b.data) : `<p class="intro">A sorsolás még nem nyilvános. A verseny előtt itt lesznek a csoportok.</p>`;
+      box.innerHTML = b?.published ? liveHtml(b.data, b.live) : `<p class="intro">A sorsolás még nem nyilvános. A verseny előtt itt lesznek a csoportok.</p>`;
       if (x) $(".ko-scroll", box).scrollLeft = x;
     } catch (e) { if (!last) box.innerHTML = `<p class="intro">${esc(e.message)}</p>`; }
   };
-  load(); liveTimer = setInterval(load, 30000);
+  load(); liveTimer = setInterval(load, 8000);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && $("#live")) wireLive(); });
 

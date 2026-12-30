@@ -102,6 +102,27 @@ export function koMatches(d) {
 }
 export const allMatches = (d) => [...groupMatches(d), ...koMatches(d)];
 export const upNext = (d) => allMatches(d).filter((m) => !m.score && m.a !== null && m.b !== null);
+/* ---------- Játszma: 11 pontig, legalább 2 pont különbséggel ---------- */
+export const gameWon = ([a, b]) => Math.max(a, b) >= 11 && Math.abs(a - b) >= 2;
+export const wins = (d) => d.win || 1;
+// Egy játszmás meccsnél a pontokat írjuk be (11 : 9), többjátszmásnál a nyert játszmákat (3 : 1).
+export function validScore(d, [a, b]) {
+  if (![a, b].every((x) => /^\d{1,2}$/.test(x))) return false;
+  const hi = Math.max(a, b), lo = Math.min(a, b), n = wins(d);
+  return n === 1 ? (hi === 11 && lo <= 9) || (hi > 11 && hi - lo === 2) : hi === n && lo < n;
+}
+export const scoreHelp = (d) => (wins(d) === 1 ? "11 pontig megy, és 2 ponttal kell nyerni. Például 11 : 8 vagy 13 : 11." : `${wins(d)} nyert játszmáig megy. Például ${wins(d)} : 1.`);
+// Két szerva után cserélnek, 10 : 10-től minden pont után. f: ki szerválta az elsőt.
+export const server = ({ p: [a, b], f = 0 }) => (f + (a >= 10 && b >= 10 ? a + b : Math.floor((a + b) / 2))) % 2;
+
+// Annyi meccs, ahány asztal van; egy játékos egyszerre csak egy asztalnál lehet. Az elkezdett meccsek az elsők.
+export function nowPlaying(d, live = {}) {
+  const busy = new Set(), now = [], later = [];
+  for (const m of upNext(d).sort((x, y) => !!live[y.key] - !!live[x.key])) {
+    if (now.length < (d.tables || 1) && !busy.has(m.a) && !busy.has(m.b)) { now.push(m); busy.add(m.a); busy.add(m.b); } else later.push(m);
+  }
+  return { now, later };
+}
 export function setScore(d, key, score) {
   const before = allMatches(d).find((m) => m.key === key), old = before && won(before);
   if (score) d.s[key] = score; else delete d.s[key];
@@ -142,17 +163,17 @@ export function koHtml(d) {
   return `<div class="ko-scroll" tabindex="0" role="region" aria-label="Egyenes kiesés"><div class="ko">${rounds.map((ms) => `<section><h3>${roundName(d, ms[0].key)}</h3><ol>${ms.map((m) => koBox(d, m)).join("")}</ol></section>`).join("")}</div></div>
     ${bronze ? `<div class="ko-bronze"><h3>Bronzmeccs</h3><ol>${koBox(d, bronze)}</ol></div>` : ""}`;
 }
-export function groupsHtml(d) {
+export function groupsHtml(d, only) {
   const through = new Set(d.ko || []);
-  return `<div class="groups">${d.g.map((_, g) => `<section><h3>${String.fromCharCode(65 + g)} csoport</h3>
-    <table><thead><tr><th scope="col">Név</th><th scope="col">Győzelem</th><th scope="col">Vereség</th><th scope="col">Szettek</th></tr></thead><tbody>${standings(d, g).map((r) => `<tr class="${through.has(r.p) ? "q" : ""}"><th scope="row">${nm(d, r.p)}</th><td>${r.w}</td><td>${r.n - r.w}</td><td>${r.sw}:${r.sl}</td></tr>`).join("")}</tbody></table>
+  return `<div class="groups">${d.g.map((_, g) => only && !only.includes(g) ? "" : `<section><h3>${String.fromCharCode(65 + g)} csoport</h3>
+    <table><thead><tr><th scope="col">Név</th><th scope="col">Győzelem</th><th scope="col">Vereség</th><th scope="col">${wins(d) === 1 ? "Pontok" : "Játszmák"}</th></tr></thead><tbody>${standings(d, g).map((r) => `<tr class="${through.has(r.p) ? "q" : ""}"><th scope="row">${nm(d, r.p)}</th><td>${r.w}</td><td>${r.n - r.w}</td><td>${r.sw}:${r.sl}</td></tr>`).join("")}</tbody></table>
     <ul>${groupMatches(d, g).map((m) => `<li><span>${nm(d, m.a)} – ${nm(d, m.b)}</span><b>${m.score ? m.score.join(":") : ""}</b></li>`).join("")}</ul></section>`).join("")}</div>`;
 }
-export function liveHtml(d) {
-  const top = podium(d), next = upNext(d);
+export function liveHtml(d, live = {}) {
+  const top = podium(d), { now, later } = nowPlaying(d, live);
   const head = top ? `<div class="podium"><p>Győztes</p><strong>${esc(top[0])}</strong><ol start="2">${top.slice(1, 3).map((n, i) => `<li>${i + 2}. ${esc(n)}</li>`).join("")}</ol></div>`
-    : next.length ? `<div class="now"><p>Következő meccs · ${roundName(d, next[0].key)}</p><strong>${nm(d, next[0].a)} <i>–</i> ${nm(d, next[0].b)}</strong>${next.length > 1 ? `<ul>${next.slice(1, 4).map((m) => `<li>${nm(d, m.a)} – ${nm(d, m.b)}</li>`).join("")}</ul>` : ""}</div>`
+    : now.length ? `<div class="now">${now.map((m) => { const l = live[m.key]; return `<p>${l ? "Élőben" : "Következő meccs"} · ${roundName(d, m.key)}</p>${l ? `<div class="score">${[m.a, m.b].map((p, i) => `<div><span>${nm(d, p)}</span><em class="serve ${server(l) === i ? "" : "off"}"></em>${wins(d) > 1 ? `<small>${l.g[i]}</small>` : ""}<b>${l.p[i]}</b></div>`).join("")}</div>` : `<strong>${nm(d, m.a)} <i>–</i> ${nm(d, m.b)}</strong>`}`; }).join("")}${later.length ? `<ul><li>Utána:</li>${later.slice(0, 3).map((m) => `<li>${nm(d, m.a)} – ${nm(d, m.b)}</li>`).join("")}</ul>` : ""}</div>`
     : `<div class="now"><p>A csoportkör véget ért</p><strong>Hamarosan jön a kiesés</strong></div>`;
   return `${head}${d.ko ? `<h2 class="sub">Egyenes kiesés</h2>${koHtml(d)}` : ""}<h2 class="sub">Csoportkör</h2>${groupsHtml(d)}
-    <p class="fine">${d.ko ? "Arany színnel a továbbjutók." : `A csoportkör után ${d.k} játékos jut a kiesésbe: előbb a csoportelsők, utána a legjobb másodikok és így tovább.`} Azonos győzelemszámnál az egymás elleni eredmény, utána a szettkülönbség dönt.</p>`;
+    <p class="fine">${d.ko ? "Arany színnel a továbbjutók." : `A csoportkör után ${d.k} játékos jut a kiesésbe: előbb a csoportelsők, utána a legjobb másodikok és így tovább.`} Azonos győzelemszámnál az egymás elleni eredmény, utána a ${wins(d) === 1 ? "pontkülönbség" : "játszmakülönbség"} dönt.</p>`;
 }
