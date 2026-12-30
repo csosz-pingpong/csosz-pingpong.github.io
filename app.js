@@ -122,7 +122,7 @@ const views = {
   adatkezeles: () => page("Adatkezelési tájékoztató", `<div class="prose">
     <p><strong>Ki kezeli az adatokat?</strong><br>A Csanaki Olimpiai Szövetség.${config.email ? ` Elérhetőség: ${esc(config.email)}` : ""}</p>
     <p><strong>Milyen adatokat kérünk?</strong><br>Nevet, születési dátumot, e-mail-címet és a választott versenyszámot. Megadhatsz telefonszámot, klubot és megjegyzést is. Kiskorú versenyzőnél a szülő vagy gondviselő nevét is kérjük.</p>
-    <p><strong>Mire használjuk?</strong><br>A verseny megszervezésére, a korosztály ellenőrzésére és a kapcsolattartásra.</p>
+    <p><strong>Mire használjuk?</strong><br>A verseny megszervezésére, a korosztály ellenőrzésére és a kapcsolattartásra. A verseny előtt emlékeztető levelet is küldünk.</p>
     <p><strong>Mi nyilvános?</strong><br>A nevezéseknek csak a száma látszik az oldalon. A verseny csoportjaiban és ágrajzán a játékosok rövidített neve látszik, például „K. Bulcsú”. Az eredmények között és a ranglistán a résztvevők rövidített neve, helyezése és pontszáma jelenik meg, az eredményeknél a klubjuk is.</p>
     <p><strong>Hol tároljuk?</strong><br>A nevezéseket a Supabase nevű szolgáltató németországi szerverén tároljuk. Csak a verseny szervezői férnek hozzájuk. A visszaigazoló levelet a Google szolgáltatásával (Gmail) küldjük.</p>
     <p><strong>Meddig őrizzük?</strong><br>A nevezéskor megadott adatokat a verseny után legfeljebb 1 évig őrizzük, utána töröljük.</p>
