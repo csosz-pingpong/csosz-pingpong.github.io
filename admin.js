@@ -81,7 +81,7 @@ async function bracketTab(body) {
   $(".a-bar select").onchange = (e) => { bracketEvent = e.target.value; show(); };
   if (row) return bracketEdit($("#bk"), id, row);
   if (here === "live") {
-    $("#bk").innerHTML = `<div class="a-next"><h2>Előbb sorsolni kell</h2><p>A sorsolás után innen indítható az élő adás.</p><button class="btn" id="todraw">Sorsolás</button></div>`;
+    $("#bk").innerHTML = `<div class="a-next"><h2>Előbb sorsolni kell</h2><p>A sorsolás után innen indítható az élő adás.</p><div class="actions"><button class="btn" id="todraw">Sorsolás</button><a class="btn quiet" href="kivetito.html?verseny=${encodeURIComponent(id)}${db.demo ? "&demo" : ""}" target="_blank">Visszaszámláló a kivetítőre</a></div></div>`;
     $("#todraw").onclick = () => { tab = "bracket"; show(); };
     return;
   }
@@ -104,7 +104,7 @@ function bracketSetup(box, id, names, size = 4) {
   el.names.oninput = el.size.onchange = () => calc(true); el.win.onchange = () => { el.min.value = { 1: 6, 2: 12, 3: 20 }[el.win.value]; calc(false); }; el.k.onchange = el.tables.oninput = el.min.oninput = () => calc(false); calc(true);
   f.onsubmit = (e) => { e.preventDefault(); guard(async () => { await db.putBracket(id, { ...ag.draw(ag.uniqueNames(list()), +el.size.value, +el.k.value), tables: +el.tables.value || 1, win: +el.win.value }, false, true); show(); }); };
 }
-let bracketPoll;
+let bracketPoll, pauseTimer;
 function bracketEdit(box, id, row) {
   clearInterval(bracketPoll);
   const onAir = tab === "live", tv = `kivetito.html?verseny=${encodeURIComponent(id)}${db.demo ? "&demo" : ""}`;
@@ -114,7 +114,7 @@ function bracketEdit(box, id, row) {
   const rows = (ms, lock) => ms.map((m) => `<div class="a-score" data-key="${m.key}">${inputs(m, lock || m.a === null || m.b === null)}</div>`).join("");
   const ko = ag.koMatches(d), titles = [...new Set(ko.map((m) => ag.roundName(d, m.key)))];
   const air = `<div class="a-air ${row.published ? "on" : ""}"><h2>${row.published ? "Élő adás megy" : "Az adás áll"}</h2><p>${row.published ? "Minden pont pár másodpercen belül látszik a kivetítőn és az oldalon." : "Indításkor megnyílik a kivetítő nézet, és az oldalon is követhető lesz a verseny."}</p>
-    <div class="actions">${row.published ? `<a class="btn" href="${esc(tv)}" target="_blank">Kivetítő megnyitása</a><button class="btn quiet" id="stop">Adás leállítása</button>` : `<button class="btn" id="start">Élő adás indítása</button>`}</div></div>`;
+    <div class="actions">${row.published ? `<a class="btn" href="${esc(tv)}" target="_blank">Kivetítő megnyitása</a><button class="btn quiet" id="stop">Adás leállítása</button></div><div class="actions" id="brk">` : `<button class="btn" id="start">Élő adás indítása</button>`}</div></div>`;
   box.innerHTML = (onAir ? air : "") + `<div class="actions" ${onAir ? "hidden" : ""}><button class="btn small" id="pub">${row.published ? "Elrejtés az oldalról" : "Közzététel az oldalon"}</button>${row.published ? `<a class="btn quiet small" href="index.html${location.search}#/agrajz/${esc(id)}" target="_blank">Megnézem az oldalon</a><a class="btn quiet small" href="kivetito.html?verseny=${esc(id)}${db.demo ? "&demo" : ""}" target="_blank">Kivetítő</a>` : ""}${started ? "" : `<button class="btn quiet small" id="again">Újrasorsolás</button>`}<button class="btn quiet small" id="drop">Sorsolás törlése</button></div>
     <p class="a-note" ${onAir ? "hidden" : ""}>${row.published ? "Nyilvános: az állás és az eredmények pár másodpercen belül megjelennek." : "Még csak ti látjátok."}</p>
     ${top ? `<div class="a-next"><p>Vége a versenynek</p><h2>${esc(top[0])} nyert</h2><p>${top.slice(1, 3).map((n, i) => `${i + 2}. ${esc(n)}`).join(", ")}</p><button class="btn" id="toresults">Átvitel az eredményekhez</button><p class="a-note">Felkerül az Eredmények közé, és mindenki megkapja a pontját a ranglistán.</p></div>`
@@ -187,6 +187,15 @@ function bracketEdit(box, id, row) {
   // Az ablakot rögtön a kattintáskor nyitjuk, különben a böngésző letiltaná; a nézet magától elindul.
   if ($("#start")) $("#start").onclick = () => { window.open(tv, "_blank"); save(() => {}, { published: true }); };
   if ($("#stop")) $("#stop").onclick = () => { if (confirm("Leállítod az adást? A csoportok és az ágrajz is lekerül az oldalról, az eredmények megmaradnak.")) save(() => {}, { published: false }); };
+  // Szünet: a végét a sorsolás mellé mentjük, így bármelyik eszközről indítható, és a kivetítő mutatja.
+  const pause = () => {
+    const el = $("#brk"); if (!el || !box.contains(el)) return clearInterval(pauseTimer);
+    const on = d.br > Date.now(); if (el.dataset.on === String(on)) return;
+    el.dataset.on = on;
+    el.innerHTML = on ? `<span>Szünet ${new Date(d.br).toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" })}-ig</span><button class="btn quiet small" data-min="0">Szünet vége</button>` : `<span>Szünet a kivetítőn:</span>${[5, 10, 15, 30].map((n) => `<button class="btn quiet small" data-min="${n}">${n} perc</button>`).join("")}`;
+    el.querySelectorAll("[data-min]").forEach((b) => (b.onclick = () => { const n = +b.dataset.min; save((c) => { if (n) c.br = Date.now() + n * 60000; else delete c.br; }); }));
+  };
+  clearInterval(pauseTimer); pause(); pauseTimer = setInterval(pause, 1000);
   $("#pub").onclick = () => save(() => {}, { published: !row.published });
   $("#drop").onclick = () => { if (confirm("Törlöd a sorsolást és minden beírt eredményt?")) guard(async () => { await db.removeBracket(id); show(); }); };
   if ($("#again")) $("#again").onclick = () => save((c) => Object.assign(c, ag.draw(c.names, c.size, c.k)), { fresh: true });
